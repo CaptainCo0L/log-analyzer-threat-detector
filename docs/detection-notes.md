@@ -81,7 +81,11 @@ A + AAAA lookups less than 2 s apart count as one event.
 ## Device rules
 
 - `new_device`: the first device snapshot is recorded silently. FTL's `ip-<addr>`
-  placeholders (shown when it cannot see MACs, e.g. in Docker bridge mode) are ignored. Expect
+  placeholders (shown when it cannot see MACs, e.g. in Docker bridge mode) are ignored. A MAC
+  whose only addresses are link-local (`fe80::`, `169.254.x`) is skipped and not recorded, so it
+  alerts once it gets another address. Why: Pi-hole on host networking lists the host's own Docker
+  veths, each a fresh random MAC with only `fe80::` (live 2026-11-22: recreating the NAS's
+  containers gave 18 HIGH alerts in 10 minutes). Expect
   hits from **private/rotating Wi-Fi MACs** (iOS, Android, Windows): a known phone that
   rotates its address shows up as "new" (live: the iPad, 2026-10-24, HIGH). So a new
   *locally administered* MAC is asked its own name (the UDP probes of `names`, not nmap, IPv4,

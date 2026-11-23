@@ -297,6 +297,17 @@ def test_a_placeholder_as_long_as_a_mac_is_still_a_placeholder(make_detector):
     assert det.process_devices([placeholder], T0 + 100) == []
 
 
+def test_a_mac_with_only_link_local_addresses_waits_for_a_real_one(make_detector):
+    # live 2026-11-22: recreating the NAS's containers gave 18 HIGH new_device alerts, one per new
+    # Docker veth. Pi-hole uses host networking, so it lists them, each with only an fe80:: address.
+    det = make_detector()
+    veth = Device(hwaddr="d6:33:b5:39:c9:af", ips=("fe80::d433:b5ff:fe39:c9af",), first_seen=T0)
+    assert det.process_devices([veth], T0 + 100) == []
+    # not recorded as known: a real device that showed up early on IPv6 alone still alerts later
+    joined = Device(hwaddr=veth.hwaddr, ips=("192.0.2.40", *veth.ips), first_seen=T0)
+    assert rules_of(det.process_devices([joined], T0 + 200)) == ["new_device"]
+
+
 IPAD_OLD, IPAD_NEW = "02:00:00:00:00:30", "06:00:00:00:00:31"
 
 

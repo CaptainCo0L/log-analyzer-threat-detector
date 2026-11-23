@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+
 from ..baseline import NEW
 from ..model import HIGH, LOW, MEDIUM, MAC, Alert, Device, Query
 from . import BLOCKED_STATUSES, Context, QueryRule, Seen, block_hint, make_alert
@@ -35,10 +37,13 @@ def new_devices(devices: list[Device], ctx: Context, now: float, quiet: bool, la
 
     `rotated_from(dev, now)` returns (old MAC, name) when the newcomer is a known device back on a new
     private MAC; that is LOW (digest), since phones and tablets do it on their own every so often.
+
+    A MAC whose only addresses are link-local waits, unrecorded, until it has another one. That is
+    how Pi-hole, on host networking, lists the host's own Docker veths each time a container is made.
     """
     alerts = []
     for dev in devices:
-        if not dev.is_real_mac or ctx.state.known_device(dev.hwaddr):
+        if not dev.is_real_mac or ctx.state.known_device(dev.hwaddr) or _only_link_local(dev):
             continue
         ctx.state.add_device(dev.hwaddr, now)
         if quiet:
@@ -65,6 +70,13 @@ def new_devices(devices: list[Device], ctx: Context, now: float, quiet: bool, la
             dedup=f"new_device|{dev.hwaddr}",
         ))
     return alerts
+
+
+def _only_link_local(dev: Device) -> bool:
+    try:
+        return bool(dev.ips) and all(ipaddress.ip_address(ip).is_link_local for ip in dev.ips)
+    except ValueError:  # an address FTL wrote oddly: treat the device as a real one
+        return False
 
 
 def silent_devices(ctx: Context, now: float, labels: dict[str, str]) -> list[Alert]:
